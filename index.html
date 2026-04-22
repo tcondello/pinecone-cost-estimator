@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Hybrid Upgrade Cost · Pinecone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#fbfaf7;
+    --ink:#111;
+    --ink-2:#3a3a38;
+    --mute:#8a8984;
+    --rule:#e5e1d8;
+    --accent:#0b5f3f;
+    --accent-soft:#f4f8f5;
+    --warn:#b14a18;
+    --warn-soft:#fbe6dc;
+    --gold:#c9a14a;
+    --gold-soft:#faf6ec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:56px 32px 64px}
+
+  header{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding-bottom:14px;border-bottom:1px solid var(--ink);margin-bottom:36px;
+  }
+  .tag{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;letter-spacing:.22em;
+    text-transform:uppercase;color:var(--ink-2);
+  }
+  .tag .dot{
+    display:inline-block;width:7px;height:7px;border-radius:50%;
+    background:var(--accent);margin-right:8px;vertical-align:middle;
+  }
+  .stamp{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.15em;
+    text-transform:uppercase;color:var(--mute);
+  }
+  h1{
+    font-family:"Fraunces",serif;font-weight:300;
+    font-size:clamp(40px,5.4vw,62px);line-height:1;letter-spacing:-.02em;
+    margin:0 0 10px;font-variation-settings:"opsz" 144;
+  }
+  h1 em{font-style:italic;color:var(--accent);font-weight:400}
+  .dek{
+    font-family:"Fraunces",serif;font-weight:300;font-size:17px;
+    color:var(--ink-2);max-width:640px;margin:0 0 44px;line-height:1.5;
+  }
+
+  .grid{display:grid;grid-template-columns: 1fr 1.25fr;gap:48px;align-items:start}
+  @media (max-width:860px){.grid{grid-template-columns:1fr;gap:36px}}
+
+  .col-head{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--mute);
+    padding-bottom:10px;border-bottom:1px solid var(--rule);margin-bottom:22px;
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .col-head .side{color:var(--ink-2);font-weight:500}
+
+  .plan-tabs{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    border:1px solid var(--ink);border-radius:2px;overflow:hidden;margin-bottom:22px;
+  }
+  .plan-tabs button{
+    font-family:"IBM Plex Sans",sans-serif;font-size:12px;font-weight:500;
+    letter-spacing:.05em;text-transform:uppercase;
+    padding:10px 4px;background:transparent;border:0;cursor:pointer;
+    border-right:1px solid var(--ink);color:var(--ink);transition:all .12s;
+  }
+  .plan-tabs button:last-child{border-right:0}
+  .plan-tabs button:hover{background:rgba(0,0,0,.04)}
+  .plan-tabs button.active{background:var(--ink);color:var(--bg)}
+
+  .ctrl{margin-bottom:22px}
+  .ctrl-head{
+    display:flex;justify-content:space-between;align-items:baseline;
+    margin-bottom:8px;gap:12px;
+  }
+  .ctrl-label{font-size:13.5px;color:var(--ink-2);font-weight:500}
+  .ctrl-label .hint{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--mute);
+    font-weight:400;margin-left:6px;
+  }
+
+  .ctrl-input{
+    font-family:"IBM Plex Mono",monospace;font-size:14px;font-weight:500;
+    color:var(--ink);background:transparent;border:0;
+    border-bottom:1px dashed var(--rule);
+    padding:2px 2px 3px;text-align:right;width:auto;max-width:160px;
+    outline:none;transition:border-color .15s;
+  }
+  .ctrl-input:hover{border-bottom-color:var(--ink-2);border-bottom-style:solid}
+  .ctrl-input:focus{border-bottom-color:var(--accent);border-bottom-style:solid;color:var(--accent)}
+  .ctrl-unit{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--mute);
+    margin-left:4px;
+  }
+
+  .rate-group{display:inline-flex;align-items:baseline;gap:8px}
+  .unit-select{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;
+    color:var(--ink-2);background:transparent;
+    border:0;border-bottom:1px dashed var(--rule);
+    padding:2px 16px 3px 4px;cursor:pointer;outline:none;
+    -webkit-appearance:none;appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' stroke='%238a8984' stroke-width='1.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;background-position:right 2px center;background-size:9px;
+    transition:all .15s;
+  }
+  .unit-select:hover{border-bottom-color:var(--ink-2);border-bottom-style:solid}
+  .unit-select:focus{border-bottom-color:var(--accent);border-bottom-style:solid;color:var(--accent)}
+  .rate-equiv{
+    font-size:10.5px;color:var(--mute);margin-top:6px;letter-spacing:.02em;
+    font-family:"IBM Plex Mono",monospace;
+  }
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:3px;
+    background:var(--rule);outline:none;cursor:pointer;border-radius:2px;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;
+    background:var(--ink);border:3px solid var(--bg);
+    box-shadow:0 0 0 1px var(--ink);cursor:grab;
+  }
+  input[type=range]::-webkit-slider-thumb:active{cursor:grabbing}
+  input[type=range]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:var(--ink);
+    border:3px solid var(--bg);box-shadow:0 0 0 1px var(--ink);cursor:grab;
+  }
+
+  .pills{display:flex;gap:4px;flex-wrap:wrap}
+  .pill{
+    font-family:"IBM Plex Mono",monospace;font-size:11.5px;
+    padding:5px 10px;border:1px solid var(--rule);background:transparent;
+    color:var(--ink-2);cursor:pointer;border-radius:2px;transition:all .12s;
+  }
+  .pill:hover{border-color:var(--ink)}
+  .pill.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+  .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:28px}
+  @media (max-width:520px){.toggle-row{grid-template-columns:1fr}}
+  .toggle{
+    display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start;
+    padding:12px 14px;border:1px solid var(--rule);border-radius:2px;
+    cursor:pointer;transition:all .15s;background:#fff;
+  }
+  .toggle:hover{border-color:var(--ink-2)}
+  .toggle.on{border-color:var(--accent);background:var(--accent-soft)}
+  .toggle .box{
+    width:16px;height:16px;border:1.5px solid var(--ink-2);
+    border-radius:2px;margin-top:2px;position:relative;flex-shrink:0;transition:all .15s;
+  }
+  .toggle.on .box{background:var(--accent);border-color:var(--accent)}
+  .toggle.on .box::after{
+    content:"";position:absolute;left:3px;top:-1px;
+    width:5px;height:10px;border:solid white;border-width:0 2px 2px 0;
+    transform:rotate(45deg);
+  }
+  .toggle .title{font-size:13.5px;font-weight:500;color:var(--ink)}
+  .toggle .desc{font-size:11.5px;color:var(--ink-2);margin-top:2px;line-height:1.45}
+
+  .step{
+    margin-bottom:22px;border:1px solid var(--rule);border-radius:2px;
+    background:#fff;overflow:hidden;
+  }
+  .step-head{
+    display:flex;justify-content:space-between;align-items:baseline;gap:12px;
+    padding:12px 18px 10px;border-bottom:1px solid var(--rule);background:#fdfcf9;
+  }
+  .step-num{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--mute);
+  }
+  .step-num strong{color:var(--ink);font-weight:500;margin-right:8px}
+  .step-sub{
+    font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--mute);
+    letter-spacing:.05em;text-align:right;
+  }
+  .step-body{padding:18px 20px 20px}
+
+  .money{
+    font-family:"Fraunces",serif;font-weight:300;line-height:.95;
+    letter-spacing:-.025em;font-variation-settings:"opsz" 144;
+    display:flex;align-items:baseline;gap:4px;
+  }
+  .money .dollar{font-size:.45em;color:var(--mute);transform:translateY(-.7em);font-weight:400}
+  .money .per{
+    font-family:"IBM Plex Mono",monospace;font-size:11.5px;color:var(--mute);
+    letter-spacing:.15em;margin-left:10px;text-transform:uppercase;
+    align-self:center;transform:translateY(0);
+  }
+  .money.big    { font-size:clamp(42px, 6vw, 58px); }
+  .money.medium { font-size:38px; }
+
+  .muted-line{font-size:12.5px;color:var(--ink-2);margin-top:10px;line-height:1.5}
+
+  .bd{
+    display:grid;grid-template-columns:14px 1fr auto;gap:10px;
+    padding:6px 0;font-size:13px;align-items:baseline;
+  }
+  .bd .sw{width:10px;height:10px;border-radius:2px;margin-top:4px;background:var(--rule)}
+  .bd.on .sw.s-dense{background:var(--ink)}
+  .bd.on .sw.s-sparse{background:var(--accent)}
+  .bd.on .sw.s-rerank{background:var(--gold)}
+  .bd.on .sw.s-storage{background:#7db79d}
+  .bd.on .sw.s-variable{background:var(--ink)}
+  .bd .k{color:var(--ink-2)}
+  .bd .k small{color:var(--mute);font-family:"IBM Plex Mono",monospace;font-size:11px;margin-left:4px}
+  .bd .v{font-family:"IBM Plex Mono",monospace;font-size:13px;font-weight:500;color:var(--ink)}
+  .bd.off{opacity:.35}
+  .bd.off .v{color:var(--mute)}
+  .bd-total{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding-top:10px;margin-top:6px;border-top:1px solid var(--rule);
+  }
+  .bd-total .k{font-family:"Fraunces",serif;font-style:italic;font-size:15px;color:var(--ink)}
+  .bd-total .v{font-family:"IBM Plex Mono",monospace;font-size:15px;font-weight:500}
+
+  #step-backfill.step{background:var(--gold-soft);border-color:#e8d7a8}
+  #step-backfill .step-head{background:transparent;border-color:#e8d7a8}
+
+  .monthly-meta{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin-top:12px;flex-wrap:wrap;
+  }
+  .annual{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--mute)}
+  .annual b{color:var(--ink);font-weight:500}
+  .delta-pill{
+    font-family:"IBM Plex Mono",monospace;font-size:11.5px;font-weight:500;
+    padding:3px 8px;border-radius:2px;background:var(--warn-soft);color:var(--warn);
+  }
+  .delta-pill.down{background:var(--accent-soft);color:var(--accent)}
+  .delta-pill.neutral{background:rgba(0,0,0,.05);color:var(--mute)}
+
+  .step.disabled{opacity:.4;pointer-events:none}
+
+  .notes{
+    margin-top:40px;padding-top:20px;border-top:1px solid var(--rule);
+    display:grid;grid-template-columns:1fr 1fr 1fr;gap:28px;
+    font-size:12px;color:var(--mute);line-height:1.55;
+  }
+  @media (max-width:680px){.notes{grid-template-columns:1fr}}
+  .notes h4{
+    font-family:"IBM Plex Mono",monospace;font-size:10px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--ink-2);font-weight:500;margin:0 0 6px;
+  }
+  .notes code{
+    font-family:"IBM Plex Mono",monospace;font-size:11px;
+    background:rgba(0,0,0,.04);padding:1px 4px;border-radius:2px;color:var(--ink);
+  }
+
+  footer{
+    margin-top:36px;font-family:"IBM Plex Mono",monospace;
+    font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--mute);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="tag"><span class="dot"></span>Pinecone · Hybrid Upgrade Estimator</div>
+    <div class="stamp">Rates · April 2026</div>
+  </header>
+
+  <h1>Your cost,<br/><em>before you build.</em></h1>
+  <p class="dek">
+    Three costs in order: what you pay once to backfill, what each query costs after that, and what it all adds up to per month. Drag the sliders or type any number.
+  </p>
+
+  <div class="grid">
+
+    <!-- LEFT: Config -->
+    <section>
+      <div class="col-head"><span>Your workload</span><span class="side">All editable</span></div>
+
+      <div class="plan-tabs" role="tablist">
+        <button data-plan="starter">Starter</button>
+        <button data-plan="standard" class="active">Standard</button>
+        <button data-plan="enterprise">Enterprise</button>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-vectors">Vectors stored</label>
+          <span><input type="text" class="ctrl-input" id="i-vectors" inputmode="numeric" /></span>
+        </div>
+        <input type="range" id="r-vectors" min="4" max="10" step="0.01" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label">Embedding dimensions</label>
+          <span><input type="text" class="ctrl-input" id="i-dims" inputmode="numeric" style="max-width:70px" /></span>
+        </div>
+        <div class="pills" id="pills-dims">
+          <button class="pill" data-dim="384">384</button>
+          <button class="pill" data-dim="768">768</button>
+          <button class="pill" data-dim="1024">1024</button>
+          <button class="pill" data-dim="1536">1536</button>
+          <button class="pill" data-dim="3072">3072</button>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-qrate">Query rate <span class="hint" id="qrate-hint">sustained avg</span></label>
+          <span class="rate-group">
+            <input type="text" class="ctrl-input" id="i-qrate" inputmode="decimal" style="max-width:120px"/>
+            <select class="unit-select" id="qrate-unit" aria-label="Query rate unit">
+              <option value="qps">per second</option>
+              <option value="qpm">per minute</option>
+              <option value="qph">per hour</option>
+              <option value="qpd">per day</option>
+              <option value="qpmo">per month</option>
+            </select>
+          </span>
+        </div>
+        <input type="range" id="r-qrate" min="-1" max="3" step="0.01" />
+        <div class="rate-equiv mono" id="qrate-equiv">≈ — queries / month</div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-ns">Namespaces <span class="hint">logical shards</span></label>
+          <span><input type="text" class="ctrl-input" id="i-ns" inputmode="numeric" style="max-width:70px" /></span>
+        </div>
+        <input type="range" id="r-ns" min="0" max="3" step="0.01" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-topk">Docs reranked per query <span class="hint">top-k to reranker</span></label>
+          <span><input type="text" class="ctrl-input" id="i-topk" inputmode="numeric" style="max-width:70px" /></span>
+        </div>
+        <input type="range" id="r-topk" min="1" max="500" step="1" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-meta">Metadata per record</label>
+          <span><input type="text" class="ctrl-input" id="i-meta" inputmode="numeric" style="max-width:80px"/><span class="ctrl-unit">bytes</span></span>
+        </div>
+        <input type="range" id="r-meta" min="0" max="5000" step="50" />
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-head">
+          <label class="ctrl-label" for="i-tpd">Tokens per document <span class="hint">for backfill</span></label>
+          <span><input type="text" class="ctrl-input" id="i-tpd" inputmode="numeric" style="max-width:80px"/></span>
+        </div>
+        <input type="range" id="r-tpd" min="50" max="2000" step="25" />
+      </div>
+    </section>
+
+    <!-- RIGHT: Results -->
+    <section>
+      <div class="col-head"><span>Cost estimate</span><span class="side" id="plan-name">Standard · $50 min</span></div>
+
+      <div class="toggle-row">
+        <div class="toggle on" id="t-sparse" data-upgrade="sparse">
+          <div class="box"></div>
+          <div>
+            <div class="title">+ Sparse hybrid</div>
+            <div class="desc">pinecone-sparse-english-v0 alongside dense</div>
+          </div>
+        </div>
+        <div class="toggle on" id="t-rerank" data-upgrade="rerank">
+          <div class="box"></div>
+          <div>
+            <div class="title">+ Reranking</div>
+            <div class="desc">Flat per request · up to 100 docs each. More than 100 = extra requests.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 1: One-time -->
+      <div class="step" id="step-backfill">
+        <div class="step-head">
+          <div class="step-num"><strong>01</strong> Pay once · upfront</div>
+          <div class="step-sub" id="backfill-sub">Before any queries can run</div>
+        </div>
+        <div class="step-body">
+          <div class="money big">
+            <span class="dollar">$</span><span id="backfill-amt">0</span>
+            <span class="per">one-time</span>
+          </div>
+          <div class="muted-line" id="backfill-desc">
+            Embed <span id="backfill-vecs">—</span> records with the sparse model at <span id="backfill-tokens">—</span> tokens/doc · $0.08 per million tokens.
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: Per query -->
+      <div class="step" id="step-perquery">
+        <div class="step-head">
+          <div class="step-num"><strong>02</strong> Pay per query · variable</div>
+          <div class="step-sub">Every search costs this much</div>
+        </div>
+        <div class="step-body">
+          <div class="money medium">
+            <span class="dollar">$</span><span id="pq-amt">0.0000</span>
+            <span class="per">per query</span>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="bd on" id="bd-dense">
+              <span class="sw s-dense"></span>
+              <span class="k">Dense read <small id="bd-dense-note">— RU × rate</small></span>
+              <span class="v" id="bd-dense-v">$0</span>
+            </div>
+            <div class="bd on" id="bd-sparse">
+              <span class="sw s-sparse"></span>
+              <span class="k">Sparse read <small id="bd-sparse-note">— RU × rate</small></span>
+              <span class="v" id="bd-sparse-v">$0</span>
+            </div>
+            <div class="bd on" id="bd-rerank">
+              <span class="sw s-rerank"></span>
+              <span class="k">Rerank <small id="bd-rerank-note">1 request × $2/1k</small></span>
+              <span class="v" id="bd-rerank-v">$0</span>
+            </div>
+          </div>
+
+          <div class="muted-line">
+            That's <b id="pq-per-1k">$0.00</b> per 1,000 queries · <b id="pq-per-m">$0</b> per million queries.
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 3: Monthly -->
+      <div class="step" id="step-monthly">
+        <div class="step-head">
+          <div class="step-num"><strong>03</strong> Pay monthly · total</div>
+          <div class="step-sub" id="monthly-sub">At 1.0 qps</div>
+        </div>
+        <div class="step-body">
+          <div class="money big">
+            <span class="dollar">$</span><span id="monthly-amt">0</span>
+            <span class="per">/ month</span>
+          </div>
+
+          <div style="margin-top:16px">
+            <div class="bd on">
+              <span class="sw s-storage"></span>
+              <span class="k">Fixed storage <small id="storage-note">— GB × $0.33/GB</small></span>
+              <span class="v" id="storage-v">$0</span>
+            </div>
+            <div class="bd on">
+              <span class="sw s-variable"></span>
+              <span class="k">Variable queries <small id="variable-note">— queries × per-query</small></span>
+              <span class="v" id="variable-v">$0</span>
+            </div>
+            <div class="bd on" id="bd-min" style="display:none">
+              <span class="sw" style="background:var(--mute) !important"></span>
+              <span class="k">Minimum commitment <small>plan floor</small></span>
+              <span class="v" id="min-v">$0</span>
+            </div>
+            <div class="bd-total">
+              <span class="k">Monthly total</span>
+              <span class="v" id="monthly-total">$0</span>
+            </div>
+          </div>
+
+          <div class="monthly-meta">
+            <div class="annual">Annual · <b id="annual-v">$0</b></div>
+            <div class="delta-pill" id="delta-pill">+$0 / +0%</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <div class="notes">
+    <div>
+      <h4>Rerank · the 100-doc step</h4>
+      Rerank is billed <b>per request</b> at $2/1k. Each request handles up to <code>100</code> documents. Retrieving 50 or 100 costs the same; going to 150 doubles rerank cost. Max 100 docs, max 1024 tokens per query+doc pair.
+    </div>
+    <div>
+      <h4>Sparse sizing</h4>
+      Sparse vectors store only non-zero terms (~150 per doc × 8 bytes ≈ <code>1.5 KB</code>/record), roughly 35% the size of 1024-dim dense. Backfill assumed at $0.08/M tokens.
+    </div>
+    <div>
+      <h4>Not included</h4>
+      Data import ($1/GB), backups ($0.10/GB·mo), HIPAA, Dedicated Read Nodes, egress. Estimate only · not a quote.
+    </div>
+  </div>
+
+  <footer>
+    <span>Source · pinecone.io/pricing</span>
+    <span>Illustrative · rates subject to change</span>
+  </footer>
+
+</div>
+
+<script>
+const PLANS = {
+  starter:    { label:"Starter · free",        min:   0, storInc: 2, ruInc: 1e6, wuInc: 2e6, storRate: 0,    ruRate: 0,      wuRate: 0,      ruMultM:0  },
+  standard:   { label:"Standard · $50 min",    min:  50, storInc: 0, ruInc: 0,   wuInc: 0,   storRate: 0.33, ruRate: 16/1e6, wuRate: 4/1e6, ruMultM:16 },
+  enterprise: { label:"Enterprise · $500 min", min: 500, storInc: 0, ruInc: 0,   wuInc: 0,   storRate: 0.33, ruRate: 24/1e6, wuRate: 6/1e6, ruMultM:24 },
+};
+const RERANK_PER_REQ         = 2 / 1000;
+const SPARSE_EMBED_PER_M_TOK = 0.08;
+const SPARSE_BYTES_PER_REC   = 1500;
+const SEC_PER_MONTH          = 60 * 60 * 24 * 30.44;
+
+const state = {
+  plan: "standard",
+  vectors: 66_000_000,
+  dims: 1024,
+  qps: 1.0,
+  qpsUnit: "qps",      // display unit only; qps is the canonical value
+  namespaces: 1,
+  meta: 500,
+  tokensPerDoc: 400,
+  rerankTopK: 50,
+  addSparse: true,
+  addRerank: true
+};
+
+const fmtInt = n => Math.round(n).toLocaleString();
+const fmtShort = n => {
+  if (n >= 1e9) return (n/1e9).toFixed(1).replace(/\.0$/,'') + "B";
+  if (n >= 1e6) return (n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'') + "M";
+  if (n >= 1e3) return (n/1e3).toFixed(n>=1e4?0:1).replace(/\.0$/,'') + "k";
+  return Math.round(n).toLocaleString();
+};
+const fmtMoney = n => {
+  if (n === 0)    return "$0";
+  if (n < 0.0001) return "$" + n.toExponential(1);
+  if (n < 0.01)   return "$" + n.toFixed(5);
+  if (n < 1)      return "$" + n.toFixed(4);
+  if (n < 100)    return "$" + n.toFixed(2);
+  return "$" + fmtInt(n);
+};
+const fmtMoneyBig = n => {
+  if (n < 1)   return n.toFixed(4);
+  if (n < 100) return n.toFixed(2);
+  return fmtInt(n);
+};
+const parseNum = s => {
+  if (typeof s !== "string") s = String(s);
+  const clean = s.replace(/[,\s_$]/g, "").trim();
+  if (clean === "") return NaN;
+  const m = clean.match(/^(-?[\d.]+)([kmMbB])?$/);
+  if (!m) return NaN;
+  let v = parseFloat(m[1]);
+  if (isNaN(v)) return NaN;
+  const sfx = (m[2] || "").toLowerCase();
+  if (sfx === "k") v *= 1e3;
+  if (sfx === "m") v *= 1e6;
+  if (sfx === "b") v *= 1e9;
+  return v;
+};
+
+function compute(){
+  const p = PLANS[state.plan];
+  const bytesPerRec = state.dims * 4 + state.meta;
+  const denseGB     = state.vectors * bytesPerRec / (1024**3);
+  const sparseGB    = state.vectors * SPARSE_BYTES_PER_REC / (1024**3);
+  const queriesMo   = state.qps * SEC_PER_MONTH;
+  const ns = Math.max(1, state.namespaces);
+  const ruPerQDense  = Math.max(0.25, denseGB / ns);
+  const ruPerQSparse = Math.max(0.25, sparseGB / ns);
+
+  const perQDense  = ruPerQDense  * p.ruRate;
+  const perQSparse = ruPerQSparse * p.ruRate;
+  // Rerank: 1 request handles up to 100 docs. top_k above that needs more requests.
+  const rerankReqsPerQ = Math.max(1, Math.ceil(state.rerankTopK / 100));
+  const perQRerank = rerankReqsPerQ * RERANK_PER_REQ;
+  const perQ = perQDense
+    + (state.addSparse ? perQSparse : 0)
+    + (state.addRerank ? perQRerank : 0);
+
+  const denseStor  = denseGB  * p.storRate;
+  const sparseStor = sparseGB * p.storRate;
+  const storageMo  = denseStor + (state.addSparse ? sparseStor : 0);
+  const variableMo = perQ * queriesMo;
+
+  const usage = storageMo + variableMo;
+  const minTop = Math.max(0, p.min - usage);
+  const monthlyTotal = usage + minTop;
+
+  const todayUsage  = denseStor + perQDense * queriesMo;
+  const todayMin    = Math.max(0, p.min - todayUsage);
+  const todayTotal  = todayUsage + todayMin;
+
+  const backfillTokens = state.vectors * state.tokensPerDoc;
+  const backfillCost   = state.addSparse ? (backfillTokens / 1e6) * SPARSE_EMBED_PER_M_TOK : 0;
+
+  return {
+    denseGB, sparseGB, queriesMo, ns,
+    ruPerQDense, ruPerQSparse,
+    perQDense, perQSparse, perQRerank, perQ,
+    rerankReqsPerQ,
+    denseStor, sparseStor, storageMo, variableMo,
+    usage, minTop, monthlyTotal,
+    todayTotal,
+    backfillCost, backfillTokens,
+    plan: p
+  };
+}
+
+function render(){
+  const c = compute();
+  document.getElementById("plan-name").textContent = PLANS[state.plan].label;
+  document.getElementById("t-sparse").classList.toggle("on", state.addSparse);
+  document.getElementById("t-rerank").classList.toggle("on", state.addRerank);
+
+  // Step 1
+  const stepBf = document.getElementById("step-backfill");
+  if (state.addSparse) {
+    stepBf.classList.remove("disabled");
+    document.getElementById("backfill-amt").textContent = fmtMoneyBig(c.backfillCost);
+    document.getElementById("backfill-vecs").textContent = fmtInt(state.vectors);
+    document.getElementById("backfill-tokens").textContent = fmtInt(state.tokensPerDoc);
+    document.getElementById("backfill-sub").textContent = `${fmtShort(c.backfillTokens)} tokens total`;
+  } else {
+    stepBf.classList.add("disabled");
+    document.getElementById("backfill-amt").textContent = "0";
+    document.getElementById("backfill-sub").textContent = "Sparse disabled";
+  }
+
+  // Step 2
+  const fmt4 = n => n < 0.0001 ? n.toExponential(1) : n.toFixed(4);
+  document.getElementById("pq-amt").textContent = fmt4(c.perQ);
+
+  document.getElementById("bd-dense-v").textContent = fmtMoney(c.perQDense);
+  document.getElementById("bd-dense-note").textContent =
+    `${c.ruPerQDense < 1 ? c.ruPerQDense.toFixed(2) : c.ruPerQDense.toFixed(1)} RU × $${c.plan.ruMultM}/M`;
+
+  document.getElementById("bd-sparse-v").textContent =
+    state.addSparse ? fmtMoney(c.perQSparse) : "— off";
+  document.getElementById("bd-sparse-note").textContent =
+    `${c.ruPerQSparse < 1 ? c.ruPerQSparse.toFixed(2) : c.ruPerQSparse.toFixed(1)} RU × $${c.plan.ruMultM}/M`;
+  document.getElementById("bd-sparse").classList.toggle("on", state.addSparse);
+  document.getElementById("bd-sparse").classList.toggle("off", !state.addSparse);
+
+  document.getElementById("bd-rerank-v").textContent = state.addRerank ? fmtMoney(c.perQRerank) : "— off";
+  document.getElementById("bd-rerank-note").textContent =
+    c.rerankReqsPerQ === 1
+      ? `${state.rerankTopK} docs · 1 request × $2/1k`
+      : `${state.rerankTopK} docs · ${c.rerankReqsPerQ} requests × $2/1k`;
+  document.getElementById("bd-rerank").classList.toggle("on", state.addRerank);
+  document.getElementById("bd-rerank").classList.toggle("off", !state.addRerank);
+
+  document.getElementById("pq-per-1k").textContent = fmtMoney(c.perQ * 1000);
+  document.getElementById("pq-per-m").textContent  = fmtMoney(c.perQ * 1e6);
+
+  // Step 3
+  document.getElementById("monthly-amt").textContent = fmtMoneyBig(c.monthlyTotal);
+  const rateLabel = `${fmtRate(state.qps, state.qpsUnit)} ${RATE_UNITS[state.qpsUnit].label.replace("per ", "/ ")}`;
+  document.getElementById("monthly-sub").textContent =
+    `At ${rateLabel} = ${fmtShort(c.queriesMo)} queries/mo`;
+
+  document.getElementById("storage-v").textContent = fmtMoney(c.storageMo);
+  document.getElementById("storage-note").textContent =
+    `${(c.denseGB + (state.addSparse ? c.sparseGB : 0)).toFixed(1)} GB × $0.33`;
+
+  document.getElementById("variable-v").textContent = fmtMoney(c.variableMo);
+  document.getElementById("variable-note").textContent =
+    `${fmtShort(c.queriesMo)} queries × ${fmtMoney(c.perQ)}`;
+
+  const minRow = document.getElementById("bd-min");
+  if (c.minTop > 0.5) {
+    minRow.style.display = "grid";
+    document.getElementById("min-v").textContent = fmtMoney(c.minTop);
+  } else {
+    minRow.style.display = "none";
+  }
+
+  document.getElementById("monthly-total").textContent = fmtMoney(c.monthlyTotal);
+  document.getElementById("annual-v").textContent = "$" + fmtInt(c.monthlyTotal * 12);
+
+  const delta = c.monthlyTotal - c.todayTotal;
+  const pct = c.todayTotal > 0 ? Math.round(delta/c.todayTotal*100) : 0;
+  const pill = document.getElementById("delta-pill");
+  pill.classList.remove("up","down","neutral");
+  if (Math.abs(delta) < 0.5) {
+    pill.textContent = "no change vs today";
+    pill.classList.add("neutral");
+  } else if (delta > 0) {
+    pill.textContent = `+${fmtMoney(delta)} / +${pct}% vs today`;
+  } else {
+    pill.textContent = `${fmtMoney(delta)} / ${pct}% vs today`;
+    pill.classList.add("down");
+  }
+}
+
+const toLog = v => Math.pow(10, v);
+const fromLog = n => n <= 0 ? 0 : Math.log10(n);
+
+function bindField({ inputId, sliderId, key, logScale=false, min=0, max=Infinity, round=false, formatInput }) {
+  const input  = document.getElementById(inputId);
+  const slider = sliderId ? document.getElementById(sliderId) : null;
+  const fFmt = formatInput || (n => fmtInt(n));
+
+  function pushToUI(val){
+    input.value = fFmt(val);
+    if (slider) slider.value = logScale ? fromLog(val) : val;
+  }
+  function commit(){
+    let v = parseNum(input.value);
+    if (isNaN(v)) { pushToUI(state[key]); return; }
+    if (v < min) v = min;
+    if (v > max) v = max;
+    if (round) v = Math.round(v);
+    state[key] = v;
+    pushToUI(v);
+    render();
+  }
+
+  input.addEventListener("input", () => {
+    const v = parseNum(input.value);
+    if (!isNaN(v) && v >= min && v <= max) {
+      state[key] = round ? Math.round(v) : v;
+      if (slider) slider.value = logScale ? fromLog(state[key]) : state[key];
+      render();
+    }
+  });
+  input.addEventListener("blur", commit);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") input.blur(); });
+  input.addEventListener("focus", () => input.select());
+
+  if (slider){
+    slider.addEventListener("input", () => {
+      let v = logScale ? toLog(parseFloat(slider.value)) : parseFloat(slider.value);
+      if (round) v = Math.round(v);
+      if (v < min) v = min;
+      state[key] = v;
+      input.value = fFmt(v);
+      render();
+    });
+  }
+
+  pushToUI(state[key]);
+}
+
+document.querySelectorAll(".plan-tabs button").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".plan-tabs button").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    state.plan = b.dataset.plan;
+    render();
+  });
+});
+
+function syncDimPills(){
+  document.querySelectorAll("#pills-dims .pill").forEach(x => {
+    x.classList.toggle("active", parseInt(x.dataset.dim,10) === state.dims);
+  });
+}
+document.querySelectorAll("#pills-dims .pill").forEach(p => {
+  p.addEventListener("click", () => {
+    state.dims = parseInt(p.dataset.dim,10);
+    syncDimPills();
+    document.getElementById("i-dims").value = state.dims;
+    render();
+  });
+});
+
+bindField({ inputId:"i-vectors", sliderId:"r-vectors", key:"vectors",
+  logScale:true, min:1, max:1e10, round:true, formatInput: n => fmtInt(n) });
+
+bindField({ inputId:"i-dims", sliderId:null, key:"dims",
+  min:1, max:10000, round:true, formatInput: n => String(n) });
+document.getElementById("i-dims").addEventListener("blur", syncDimPills);
+document.getElementById("i-dims").addEventListener("input", syncDimPills);
+
+bindField({ inputId:"i-ns", sliderId:"r-ns", key:"namespaces",
+  logScale:true, min:1, max:10000, round:true, formatInput: n => fmtInt(n) });
+
+/* ————————————————————————————————————————————————
+   Query rate — unit-switching control
+   Canonical: state.qps. Display unit: state.qpsUnit.
+——————————————————————————————————————————————— */
+const RATE_UNITS = {
+  qps:  { label:"per second",  hint:"sustained avg"   },
+  qpm:  { label:"per minute",  hint:"sustained avg"   },
+  qph:  { label:"per hour",    hint:"sustained avg"   },
+  qpd:  { label:"per day",     hint:"total per day"   },
+  qpmo: { label:"per month",   hint:"total per month" },
+};
+// Convert between canonical qps and the displayed unit:
+//   qps:   qps × 1
+//   qpm:   qps × 60
+//   qph:   qps × 3600
+//   qpd:   qps × 86400
+//   qpmo:  qps × SEC_PER_MONTH
+const qpsToDisplay = (qps, unit) => {
+  switch (unit) {
+    case "qps":  return qps;
+    case "qpm":  return qps * 60;
+    case "qph":  return qps * 3600;
+    case "qpd":  return qps * 86400;
+    case "qpmo": return qps * SEC_PER_MONTH;
+  }
+};
+const displayToQps = (val, unit) => {
+  switch (unit) {
+    case "qps":  return val;
+    case "qpm":  return val / 60;
+    case "qph":  return val / 3600;
+    case "qpd":  return val / 86400;
+    case "qpmo": return val / SEC_PER_MONTH;
+  }
+};
+
+// Format the display number sensibly for its unit
+const fmtRate = (qps, unit) => {
+  const v = qpsToDisplay(qps, unit);
+  if (unit === "qpmo" || unit === "qpd") return fmtInt(v);                 // integers
+  if (unit === "qph") return v < 10 ? v.toFixed(1) : fmtInt(v);            // mostly integers
+  if (unit === "qpm") return v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : fmtInt(v);
+  // qps
+  return v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : fmtInt(v);
+};
+
+const rateInput  = document.getElementById("i-qrate");
+const rateSlider = document.getElementById("r-qrate");
+const rateUnit   = document.getElementById("qrate-unit");
+const rateHint   = document.getElementById("qrate-hint");
+const rateEquiv  = document.getElementById("qrate-equiv");
+
+// Slider operates in log10(qps) space so the whole range (0.01–10000 qps) is usable
+const QPS_MIN = 0.01;
+const QPS_MAX = 10_000;
+
+function paintRate(){
+  rateInput.value      = fmtRate(state.qps, state.qpsUnit);
+  rateSlider.value     = fromLog(state.qps);
+  rateUnit.value       = state.qpsUnit;
+  rateHint.textContent = RATE_UNITS[state.qpsUnit].hint;
+  const queriesMo = state.qps * SEC_PER_MONTH;
+  // Equivalence line gives the "other" framings so any unit shows relatable numbers
+  const parts = [];
+  if (state.qpsUnit !== "qpmo") parts.push(`${fmtShort(queriesMo)} / month`);
+  if (state.qpsUnit !== "qpd")  parts.push(`${fmtShort(queriesMo/30.44)} / day`);
+  if (state.qpsUnit !== "qps" && state.qps >= 0.01) parts.push(`${state.qps < 1 ? state.qps.toFixed(2) : state.qps < 10 ? state.qps.toFixed(1) : fmtInt(state.qps)} / sec`);
+  rateEquiv.textContent = "≈ " + parts.slice(0, 2).join(" · ");
+}
+
+function commitRateFromInput(){
+  const raw = parseNum(rateInput.value);
+  if (isNaN(raw) || raw <= 0) { paintRate(); return; }
+  let qps = displayToQps(raw, state.qpsUnit);
+  qps = Math.min(QPS_MAX, Math.max(QPS_MIN, qps));
+  state.qps = qps;
+  paintRate();
+  render();
+}
+
+rateInput.addEventListener("input", () => {
+  const raw = parseNum(rateInput.value);
+  if (isNaN(raw) || raw <= 0) return;
+  let qps = displayToQps(raw, state.qpsUnit);
+  if (qps < QPS_MIN || qps > QPS_MAX) return;
+  state.qps = qps;
+  rateSlider.value = fromLog(state.qps);
+  // update equiv live, but don't overwrite the user's in-progress typing
+  const queriesMo = state.qps * SEC_PER_MONTH;
+  const parts = [];
+  if (state.qpsUnit !== "qpmo") parts.push(`${fmtShort(queriesMo)} / month`);
+  if (state.qpsUnit !== "qpd")  parts.push(`${fmtShort(queriesMo/30.44)} / day`);
+  if (state.qpsUnit !== "qps" && state.qps >= 0.01) parts.push(`${state.qps < 1 ? state.qps.toFixed(2) : state.qps < 10 ? state.qps.toFixed(1) : fmtInt(state.qps)} / sec`);
+  rateEquiv.textContent = "≈ " + parts.slice(0, 2).join(" · ");
+  render();
+});
+rateInput.addEventListener("blur",    commitRateFromInput);
+rateInput.addEventListener("keydown", e => { if (e.key === "Enter") rateInput.blur(); });
+rateInput.addEventListener("focus",   () => rateInput.select());
+
+rateSlider.addEventListener("input", () => {
+  state.qps = Math.min(QPS_MAX, Math.max(QPS_MIN, toLog(parseFloat(rateSlider.value))));
+  paintRate();
+  render();
+});
+
+rateUnit.addEventListener("change", () => {
+  state.qpsUnit = rateUnit.value;
+  paintRate();      // re-render the input in the new unit (qps unchanged)
+  render();
+});
+
+paintRate();
+
+bindField({ inputId:"i-topk", sliderId:"r-topk", key:"rerankTopK",
+  min:1, max:500, round:true, formatInput: n => fmtInt(n) });
+
+bindField({ inputId:"i-meta", sliderId:"r-meta", key:"meta",
+  min:0, max:20000, round:true, formatInput: n => fmtInt(n) });
+
+bindField({ inputId:"i-tpd", sliderId:"r-tpd", key:"tokensPerDoc",
+  min:1, max:10000, round:true, formatInput: n => fmtInt(n) });
+
+document.querySelectorAll(".toggle").forEach(t => {
+  t.addEventListener("click", () => {
+    const key = t.dataset.upgrade === "sparse" ? "addSparse" : "addRerank";
+    state[key] = !state[key];
+    render();
+  });
+});
+
+syncDimPills();
+render();
+</script>
+</body>
+</html>
